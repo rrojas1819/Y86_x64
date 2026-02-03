@@ -1,0 +1,18 @@
+# Register encoding test: irmovq with different registers
+.pos 0
+    irmovq $0x1, %rax
+    irmovq $0x2, %rcx
+    irmovq $0x3, %rdx
+    irmovq $0x4, %rbx
+    irmovq $0x5, %rsp
+    irmovq $0x6, %rbp
+    irmovq $0x7, %rsi
+    irmovq $0x8, %rdi
+    irmovq $0x9, %r8
+    irmovq $0xA, %r9
+    irmovq $0xB, %r10
+    irmovq $0xC, %r11
+    irmovq $0xD, %r12
+    irmovq $0xE, %r13
+    irmovq $0xF, %r14
+    halt

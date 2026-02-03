@@ -1,0 +1,13 @@
+# Directives test: .pos and .quad with labels
+.pos 0
+    call main
+    halt
+
+main:
+    ret
+
+.pos 0x100
+data:
+    .quad 0x1
+    .quad 0x2
+    .quad 0x3

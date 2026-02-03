@@ -1,4 +1,4 @@
-package org.Y86.disassembler;
+package org.Y86.legacy.disassembler;
 
 import java.util.*;
 
@@ -7,6 +7,7 @@ import java.util.*;
     Capable of printing a text file of the code!
     Contains all the mappings!
  */
+@Deprecated
 public class Disassembled {
     private HashMap<String, String> memToInstruction,registers,instructions;
     private HashMap<String, String> labels = new HashMap<String,String>();
@@ -14,6 +15,7 @@ public class Disassembled {
     private boolean start;
     private ArrayList<String> arrays = new ArrayList<String>();
     private Queue<String> memory = new ArrayDeque<>() ,fullInstructions=new ArrayDeque<>();
+    private List<String> outputLines = new ArrayList<String>();  // Collected output instead of printing
 
 
     /***
@@ -88,9 +90,11 @@ public class Disassembled {
      * @param memStartPos
      * @return
      */
+    @Deprecated
+
     private void checkStart(String[] allContents,int memStartPos){
         if(allContents.length > 18  && allContents[0].contentEquals("30") && allContents[1].contentEquals("F4") && allContents[10].contentEquals("80") && allContents[19].contentEquals("00")){
-            System.out.println(".pos " + memStartPos);
+            outputLines.add(".pos " + memStartPos);
             start=true;
             /*
             System.out.println("irmovq stack, %rsp"); // 10 ->bytes
@@ -156,18 +160,16 @@ public class Disassembled {
 
         while(!fullInstructions.isEmpty()){
             if (!labels.isEmpty() && labels.containsKey(memory.peek())) {
-                System.out.println("\n" + labels.get(memory.peek()) + ": ");
+                outputLines.add("\n" + labels.get(memory.peek()) + ": ");
             }
             memory.remove();
             String check = fullInstructions.remove();
             if(check.contains("halt") && !arrays.isEmpty()){
-                System.out.println(check);
+                outputLines.add(check);
                 printArrays();
                 continue;
             }
-            System.out.println(check);
-
-                    //System.out.println(fullInstructions.remove() +"\t" + memory.remove());
+            outputLines.add(check);
         }
 
 
@@ -176,15 +178,15 @@ public class Disassembled {
          */
         if(start){
             paddedNumber = String.format("%-" + 16 + "x", currentInstructionOffset + 300 + memStartPos); //Default 300  :D
-            System.out.println("\n.pos " + "0x" + paddedNumber); //0x300 is just a given general number
-            System.out.println("stack:");
+            outputLines.add("\n.pos " + "0x" + paddedNumber); //0x300 is just a given general number
+            outputLines.add("stack:");
         }
     }
 
     private void printArrays(){
-        System.out.println("\narray:");
+        outputLines.add("\narray:");
         for(String n : arrays){
-            System.out.println(".quad 0x" + n);
+            outputLines.add(".quad 0x" + n);
         }
     }
 
@@ -219,7 +221,7 @@ public class Disassembled {
                     instructionLength = 1;
                     memory.add(paddedNumber);
                     currentInstructionOffset += instructionLength;
-                    fullInstructions.add("halt ");
+                    fullInstructions.add("nop ");
 
                     break;
                 case "30"://irmovq
@@ -291,7 +293,7 @@ public class Disassembled {
                             fullInstructions.add(decodeFamilyHelper(allContents[i], cycleReadMemory(allContents, i, instructionLength, "7")));
                             break;
                         default:
-                            System.out.println("Program failed to understand instruction?: " + allContents[i]);
+                            outputLines.add("Program failed to understand instruction?: " + allContents[i]);
                             if(allContents.length > i){
                                 i++;
                             }
@@ -344,16 +346,20 @@ public class Disassembled {
 
 
     private String createLabel(String addressDecode,int length){
-        String toStore = addressDecode.substring(0,length);
-        Random random = new Random();
-        if(labels.containsKey(addressDecode.substring(0,length))){
-            return "L" + labels.get(addressDecode.substring(0,length));
+        // Extract address and pad to specified length (16 hex digits = 8 bytes)
+        String address = addressDecode.substring(0, Math.min(addressDecode.length(), length));
+        // Pad with zeros on the left to ensure consistent length (right-justified, zero-padded)
+        String paddedAddress = String.format("%" + length + "s", address).replace(' ', '0');
+        
+        // Use deterministic label based on address: L + padded hex address
+        String label = "L" + paddedAddress;
+        
+        // Store in labels map for consistency (though label is deterministic)
+        if(!labels.containsKey(address)){
+            labels.put(address, label);
         }
-        long toLabel = random.nextLong(0,Integer.MAX_VALUE);
-        labels.put(toStore,"L" + toLabel);
-        //System.out.println(labels);
-        return "L" + toLabel;
-
+        
+        return label;
     }
     /***
      * Returns the address in hex
@@ -453,6 +459,14 @@ public class Disassembled {
                 return "jg " + addressDecode(restOfDecode);
         }
         return "<--Invalid Family Member Found--> " + currentInstruct + restOfDecode;
+    }
+
+    /**
+     * Gets the collected disassembly output lines.
+     * @return list of disassembled instruction lines
+     */
+    public List<String> getOutputLines() {
+        return new ArrayList<>(outputLines);
     }
 
 }

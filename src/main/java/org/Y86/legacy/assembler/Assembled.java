@@ -1,7 +1,8 @@
-package org.Y86.assembler;
+package org.Y86.legacy.assembler;
 
 import java.util.*;
 
+@Deprecated
 public class Assembled {
     private Queue<String> queue = new ArrayDeque<String>();
     private Queue<String> values = new ArrayDeque<String>();
@@ -12,6 +13,7 @@ public class Assembled {
     private HashMap<Integer,String> registerValues = new LinkedHashMap<Integer, String>();
     private HashMap<Integer,String> immValues = new LinkedHashMap<Integer, String>();
     private HashMap<Integer,String> jumpValues = new LinkedHashMap<Integer, String>();
+    private List<String> hexLines = new ArrayList<String>();  // Collected output instead of printing
 
 
 
@@ -45,24 +47,24 @@ public class Assembled {
             instructions.put("pushq","A0");
             instructions.put("popq","B0");
         }
-    private static final HashMap<String,String> registers = new HashMap<String,String>();
+    private static final HashMap<String,Integer> registers = new HashMap<String,Integer>();
     static{
-        registers.put("%rax","0");
-        registers.put("%rcx","1");
-        registers.put("%rdx","2");
-        registers.put("%rbx","3");
-        registers.put("%rsp","4");
-        registers.put("%rbp","5");
-        registers.put("%rsi","6");
-        registers.put("%rdi","7");
-        registers.put("%r8","9");
-        registers.put("%r9","9");
-        registers.put("%r10","10");
-        registers.put("%r11","11");
-        registers.put("%r12","12");
-        registers.put("%r13","13");
-        registers.put("%r14","14");
-        registers.put("F","15");
+        registers.put("%rax", 0);
+        registers.put("%rcx", 1);
+        registers.put("%rdx", 2);
+        registers.put("%rbx", 3);
+        registers.put("%rsp", 4);
+        registers.put("%rbp", 5);
+        registers.put("%rsi", 6);
+        registers.put("%rdi", 7);
+        registers.put("%r8", 8);
+        registers.put("%r9", 9);
+        registers.put("%r10", 10);
+        registers.put("%r11", 11);
+        registers.put("%r12", 12);
+        registers.put("%r13", 13);
+        registers.put("%r14", 14);
+        registers.put("F", 15);
     }
     private static final HashMap<String,Integer> instructionSizes =  new HashMap<String, Integer>();
     static {
@@ -131,7 +133,7 @@ public class Assembled {
                     String imm = statement.split(",")[0].substring(3);
                     String register = statement.split(",")[1];
                     immValues.put(currentMemoryPos,splitString2(imm));
-                    registerValues.put(currentMemoryPos,"F" + registers.get(register));
+                    registerValues.put(currentMemoryPos,"F" + formatRegisterId(registers.get(register)));
                     continue;
                 }
                 //Triggers the read for jumps.
@@ -155,12 +157,13 @@ public class Assembled {
                     immValues.put(currentMemoryPos,splitString2(collection[0]));
                     register2=collection[1];
                 }
-                registerValues.put(currentMemoryPos,registers.get(register1) + registers.get(register2));
+                registerValues.put(currentMemoryPos,formatRegisterId(registers.get(register1)) + formatRegisterId(registers.get(register2)));
                 continue;
             }else if(statement.contains(".pos") || statement.contains("array:") || statement.contains("stack")){
                 continue;
             }
-            System.out.println("Error with file" + statement);
+            // Error collection - could be enhanced to use AsmError in future
+            hexLines.add("Error with file" + statement);
 
         }
         //System.out.println(Arrays.toString(entireContent));
@@ -172,13 +175,13 @@ public class Assembled {
             switch(instruction) {
 
                 case "halt", "nop","ret":
-                    System.out.println(instructions.get(instruction));
+                    hexLines.add(instructions.get(instruction));
                     break;
                 case "rrmovq","pushq","popq","addq", "subq", "andq", "xorq", "cmovle", "cmovl", "cmove", "cmovne", "cmovge", "cmovg":
-                    System.out.println(instructions.get(instruction) +" " +registerValues.get(memoryValue + instructionSizes.get(instruction)));
+                    hexLines.add(instructions.get(instruction) +" " +registerValues.get(memoryValue + instructionSizes.get(instruction)));
                     break;
                 case "irmovq", "rmmovq","mrmovq":
-                    System.out.println(instructions.get(instruction)+ " " + registerValues.get(memoryValue + instructionSizes.get(instruction)) + " " + immValues.get(memoryValue+ instructionSizes.get(instruction)));
+                    hexLines.add(instructions.get(instruction)+ " " + registerValues.get(memoryValue + instructionSizes.get(instruction)) + " " + immValues.get(memoryValue+ instructionSizes.get(instruction)));
                     break;
                 case "call":
                     //Use the value collected to get the Label, once you have the label, find the other associated label and use that corresponding memory.
@@ -188,16 +191,15 @@ public class Assembled {
                     for (Map.Entry<Integer, String> e : labels.entrySet()) {
                         String Label = e.getValue();
                         Integer position = e.getKey();
-                        //System.out.println(labels.get(memoryValue + instructionSizes.get(instruction)));
                         if(Label.contains(labels.get(memoryValue + instructionSizes.get(instruction)) + ":")){
                             pos = position;
                         }
                     }
                     String number = splitString2(String.format("%-" + 16 + "x",pos).replace(' ', '0'));
-                    System.out.println(instructions.get(instruction) +" "+ number);
+                    hexLines.add(instructions.get(instruction) +" "+ number);
                     break;
                 case "jmp","jle","jl","je","jne","jge","jg":
-                    System.out.println(instructions.get(instruction) + " " + jumpValues.get(memoryValue + instructionSizes.get(instruction)));
+                    hexLines.add(instructions.get(instruction) + " " + jumpValues.get(memoryValue + instructionSizes.get(instruction)));
                     break;
 
 
@@ -208,7 +210,7 @@ public class Assembled {
             if(instruction.contains("halt") && !ArrayValues.isEmpty()){
                 for (Map.Entry<Integer, String> en : ArrayValues.entrySet()) {
                     String array = en.getValue();
-                    System.out.println(array);
+                    hexLines.add(array);
                 }
             }
         }
@@ -249,6 +251,27 @@ public class Assembled {
         String register = splitArray[1].substring(0,splitArray[1].length()-1);
 
         return new String[] {imm,register};
+    }
+
+    /**
+     * Formats a register ID (0-15) as a single hex digit string.
+     * @param registerId the register ID (0-15)
+     * @return hex string representation ("0"-"9" or "A"-"F")
+     */
+    private static String formatRegisterId(int registerId) {
+        if (registerId < 10) {
+            return String.valueOf(registerId);
+        } else {
+            return String.valueOf((char)('A' + (registerId - 10)));
+        }
+    }
+
+    /**
+     * Gets the collected hex output lines.
+     * @return list of hex instruction lines
+     */
+    public List<String> getHexLines() {
+        return new ArrayList<>(hexLines);
     }
 
 }

@@ -1,0 +1,4 @@
+# Minimal smoke test: nop and halt
+.pos 0
+    nop
+    halt
